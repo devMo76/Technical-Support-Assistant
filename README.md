@@ -11,43 +11,72 @@
 </p>
 
 <p align="center">
-  <strong>Working prototype</strong> · English &amp; Arabic
+  <strong>Bilingual AI support for Paperless-ngx</strong> · English &amp; Arabic
 </p>
 
 <p align="center">
-  <strong>Ask about Paperless-ngx. Read a concise answer. Follow the evidence.</strong>
+  <a href="https://technical-support-assistant.vercel.app"><strong>Open the live demo</strong></a> ·
+  <a href="#how-it-works">Animated walkthrough</a> ·
+  <a href="#try-it-yourself">Sample questions</a> ·
+  <a href="#run-it-locally">Run locally</a>
 </p>
+
+Ask a setup or troubleshooting question about Paperless-ngx in English or Arabic, then open a citation to see the exact lines behind the answer. I built this project as part of my journey learning and applying agentic AI, starting with a **retrieval-augmented generation (RAG)** workflow.
+
+## How it works
 
 <p align="center">
-  <a href="#see-it-in-action">Preview</a> ·
-  <a href="#how-it-works">Architecture</a> ·
-  <a href="#run-it-locally">Quick start</a> ·
-  <a href="#course-concepts-in-practice">Course concepts</a> ·
-  <a href="#what-is-built-and-what-is-next">Roadmap</a>
+  <a href="docs/assets/retrieval-flow.svg">
+    <img src="docs/assets/retrieval-flow.gif" alt="Animated walkthrough showing a question going through keyword and semantic search, rank fusion, and a cited Claude answer" width="100%" />
+  </a>
 </p>
 
-A documentation-grounded support assistant built as a practical application of the Anthropic course. It combines **keyword search**, **semantic search** and **Claude** to answer questions using a pinned set of Paperless-ngx guides, with document references and source line ranges.
+1. **Prepare the guides.** Split five Paperless-ngx guides into **395 chunks**. Gemini converts each chunk into a **768-dimensional vector**, stored in JSONL alongside its source details.
+2. **Search two ways.** BM25 keyword search finds exact terms like `PAPERLESS_OCR_LANGUAGE`. Semantic search uses cosine similarity to find passages with a similar meaning.
+3. **Rank and answer.** Reciprocal Rank Fusion merges both rankings. Claude receives the top five passages and returns an answer with clickable citations.
 
-**Current scope:** a working local web prototype. Questions are independent; the app does not inspect a live Paperless server or remember earlier questions as conversational context. No hosted demo is linked yet.
+<details>
+<summary><strong>Expand the architecture diagram</strong></summary>
 
-## See it in action
+```mermaid
+flowchart TD
+    D["5 Paperless-ngx guides"] --> C["Document chunking · 395 passages"]
+    C --> E["Gemini embeddings · 768 dimensions"] --> J["Vector storage · JSONL"]
+    Q["Question in English or Arabic"] --> K["BM25 keyword search"]
+    Q --> V["Gemini query embedding and cosine similarity"]
+    C --> K
+    J --> V
+    K --> F["Hybrid search · Reciprocal Rank Fusion"]
+    V --> F
+    F --> P["Top 5 passages and the question"]
+    P --> A["Claude generates a grounded answer"]
+    A --> L["Answer with clickable source line ranges"]
+```
 
-<a href="docs/assets/workspace.png">
-  <img src="docs/assets/workspace.png" alt="Actual development screenshot: dark support workspace showing an OCR language question, a cited answer, and source documents with line ranges" width="100%" />
-</a>
+The Next.js frontend is hosted on Vercel, the FastAPI backend runs on Render, and Supabase handles sign-in and user roles. Each question is handled independently using the documentation available to the app.
 
-*Actual development screenshot. Click to enlarge. The source references beneath an answer make its evidence inspectable.*
+</details>
 
-### Questions worth trying
+## Try it yourself
+
+Open the hosted demo, sign in, and pick a question below. The first chat request can take longer while the free Render backend wakes up. [Open the live demo](https://technical-support-assistant.vercel.app)
 
 | Try asking | What the assistant should do |
 | :--- | :--- |
+| Hey chat | Greet you and invite a Paperless-ngx question. |
 | How do I configure OCR languages? | Explain the relevant settings, retain environment restrictions and cite the documentation. |
 | Can a document have multiple tags? | Answer directly and reference the supporting passage. |
 | كيف أغيّر لغة التعرف على النصوص وأضيف لغات جديدة؟ | Retrieve relevant English documentation and answer in Arabic, with readable RTL text. |
 | How much free disk space is on my server right now? | Explain that static documentation cannot reveal live server measurements. |
 
-These are examples of intended behaviour, not a guarantee that every generated answer will be correct.
+<details>
+<summary><strong>See the chat workspace and source links</strong></summary>
+
+<a href="docs/assets/workspace.png">
+  <img src="docs/assets/workspace.png" alt="Chat workspace showing an OCR language question, a cited answer, and source documents with line ranges" width="100%" />
+</a>
+
+</details>
 
 ## What makes it useful
 
@@ -57,30 +86,6 @@ These are examples of intended behaviour, not a guarantee that every generated a
 - **A focused support workspace.** Responsive navigation, Markdown, copy controls, pending states and retry feedback.
 - **Self-service accounts.** Email/password registration and sign-in through Supabase, with protected backend requests and separate staff/admin privileges.
 - **Repeatable preparation.** Source hashes, deterministic chunks and resumable embeddings keep the document pipeline inspectable.
-
-## How it works
-
-<p align="center">
-  <img src="docs/assets/retrieval-flow.gif" alt="Animated concept diagram: a question enters keyword and semantic search; Reciprocal Rank Fusion selects sources; Claude returns a cited answer" width="100%" />
-</p>
-
-*Concept animation of the implemented retrieval flow, not a recording or live progress indicator. Prefer still graphics? [Open the static workflow](docs/assets/retrieval-flow.svg).*
-
-```mermaid
-flowchart TD
-    U["Question in the web workspace"] --> A["FastAPI: verify identity and profile"]
-    A --> K["BM25 keyword search"]
-    A --> E["Gemini query embedding + cosine search"]
-    D["395 prepared documentation chunks"] --> K
-    D --> E
-    K --> F["Reciprocal Rank Fusion: top 5 sources"]
-    E --> F
-    F --> C["Claude: question + source text + evidence rules"]
-    C --> V["Validate completion and citation labels"]
-    V --> R["Answer with referenced documents"]
-```
-
-The document pipeline runs ahead of the question: **verify sources → split by headings and blocks → attach metadata → generate embeddings**. At query time, the application embeds the question, searches the existing records and supplies the actual retrieved text to Claude.
 
 <details>
 <summary><strong>Explore the retrieval settings</strong></summary>
@@ -242,7 +247,8 @@ Use `--overwrite` on answer evaluation only when intentionally replacing an exis
 | Persistent conversations and multi-turn context | Planned |
 | Streaming responses | Planned |
 | Tool-driven escalation and ticket approval | Planned |
-| Public deployment and production hardening | Planned |
+| Hosted demo on Vercel and Render | Live |
+| Production hardening | Planned |
 
 ## Explore the repository
 
